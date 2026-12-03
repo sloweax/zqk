@@ -31,8 +31,7 @@ pub fn deinit(self: *StringIterator) void {
 
 pub fn next(self: *StringIterator) (Error ||
     std.Io.Reader.Error ||
-    std.mem.Allocator.Error ||
-    std.fmt.ParseIntError)!?[]u8 {
+    std.mem.Allocator.Error)!?[]u8 {
     self.arr.clearRetainingCapacity();
 
     var quote: ?u8 = null;
@@ -69,7 +68,7 @@ pub fn next(self: *StringIterator) (Error ||
                     'r' => try self.arr.append(self.a, '\r'),
                     't' => try self.arr.append(self.a, '\t'),
                     'x' => {
-                        const hex = try std.fmt.parseInt(u8, try self.r.take(2), 16);
+                        const hex = std.fmt.parseInt(u8, try self.r.take(2), 16) catch return Error.EscapeSequence;
                         try self.arr.append(self.a, hex);
                     },
                     else => return Error.EscapeSequence,
@@ -111,6 +110,11 @@ test StringIterator {
     try expectEqualOptStrings(try it.next(), "");
     try expectEqualOptStrings(try it.next(), "hello world");
     try expectEqualOptStrings(try it.next(), null);
+
+    r = .fixed("'hello");
+    try std.testing.expectError(Error.MissingQuote, it.next());
+    r = .fixed("\\xgg");
+    try std.testing.expectError(Error.EscapeSequence, it.next());
 }
 
 fn expectEqualOptStrings(a: ?[]const u8, b: ?[]const u8) !void {
